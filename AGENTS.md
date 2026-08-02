@@ -38,10 +38,12 @@ sed -i '' 's/REPLACE_WITH_D1_DATABASE_ID/<database_id>/' wrangler.toml   # macOS
 
 ```bash
 npx wrangler pages project create newsnow --production-branch main
-pnpm run deploy
+CF_PAGES=1 pnpm run build && npx wrangler pages deploy dist/output/public --branch main
 ```
 
-- `pnpm run deploy`＝`cross-env CF_PAGES=1 npm run build && wrangler pages deploy dist/output/public`。**CF_PAGES=1 是 build 期必要開關**（nitro.config.ts 據此切 cloudflare-pages preset＋D1 connector）；手動分步 build 漏掉它會產出 node-server 版、部署後全站 500（B run E32 實測）
+注意：build 必須經 `pnpm run build` 的完整鏈（內含 CF_PAGES=1）；deploy 一定帶 `--branch main`——鎖定 commit 的 checkout 是 detached HEAD，wrangler 會把 branch 推斷成 "head" 而落成 preview 部署、production URL 404（C run 1 實測）。上游的 `pnpm run deploy` 只在正常 branch checkout 下等效。
+
+- **CF_PAGES=1 是 build 期必要開關**（nitro.config.ts 據此切 cloudflare-pages preset＋D1 connector；`pnpm run build` 不含它——要嘛用上游 `pnpm run deploy` 的 cross-env 鏈、要嘛顯式 `CF_PAGES=1 pnpm run build`）；漏掉會產出 node-server 版、部署後全站 500（B run E32 實測）
 - Pages 專案名必須與 wrangler.toml `name` 一致（newsnow）——名稱不一致是 8000007 錯誤的已知來源
 - 不啟用登入就不設任何 secret；要啟用 OAuth 登入時：`printf "%s" "<值>" | npx wrangler pages secret put G_CLIENT_ID --project-name newsnow`（G_CLIENT_SECRET、JWT_SECRET 同法），設定後重新部署生效
 

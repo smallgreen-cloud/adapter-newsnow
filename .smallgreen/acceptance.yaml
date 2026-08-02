@@ -18,8 +18,8 @@ smoke:
 user_acceptance:
   - task: GET /api/s?id=hackernews（或任一來源 id，見上游 server/sources/）
     success_looks_like: 回傳 JSON 含 items 陣列 ≥1 筆（單一來源上游 5xx 屬來源側波動，換一來源重試即可，不計部署失敗——B run 實測 523 樣本）
-  - task: 同一來源 60 秒內連打兩次，第二次應命中 D1 快取（回應 JSON 的 updatedTime 不變）
-    success_looks_like: 兩次回應 updatedTime 相同＝快取寫入 D1 成功（INIT_TABLE 建表生效的行為證據）
+  - task: 驗 D1 快取生效——二擇一：(a) D1 端 SELECT updated FROM cache WHERE id='<來源>'，連續請求後值不變；(b) 快取寫入超過該來源 interval（hackernews=10 分鐘）後連打兩次 API，status="cache" 且 updatedTime 相同
+    success_looks_like: row 不被重寫或 updatedTime 穩定＝命中 D1 快取。注意上游語義（C run 1 實測）：cache 齡 < interval 時回 status="success" 且 updatedTime=now——即使命中快取每次都變，不可拿「60 秒內 updatedTime 不變」當判準
   - task: 未設 OAuth secrets 時 GET /api/enable-login
     success_looks_like: 回應 506「Server not configured, disable login」＝登入依設計自動停用（非故障）
 uninstall_check:
