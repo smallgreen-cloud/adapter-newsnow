@@ -1,0 +1,26 @@
+schema_version: "0.1.0"
+health:
+  path: /
+  expect_status: 200
+smoke:
+  - name: 首頁載入
+    steps:
+      - action: http_request
+        params: { method: GET, path: / }
+    expect: { status: 200 }
+    idempotency: true
+  - name: 聚合 API 回應（登入停用時仍開放的白名單路徑）
+    steps:
+      - action: http_request
+        params: { method: GET, path: "/api/s?id=hackernews" }
+    expect: { status: 200 }
+    idempotency: true
+user_acceptance:
+  - task: GET /api/s?id=hackernews（或任一來源 id，見上游 server/sources/）
+    success_looks_like: 回傳 JSON 含 items 陣列 ≥1 筆（單一來源上游 5xx 屬來源側波動，換一來源重試即可，不計部署失敗——B run 實測 523 樣本）
+  - task: 同一來源 60 秒內連打兩次，第二次應命中 D1 快取（回應 JSON 的 updatedTime 不變）
+    success_looks_like: 兩次回應 updatedTime 相同＝快取寫入 D1 成功（INIT_TABLE 建表生效的行為證據）
+  - task: 未設 OAuth secrets 時 GET /api/enable-login
+    success_looks_like: 回應 506「Server not configured, disable login」＝登入依設計自動停用（非故障）
+uninstall_check:
+  resource_zero_diff: true

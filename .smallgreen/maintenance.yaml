@@ -1,0 +1,29 @@
+schema_version: "0.1.0"
+update:
+  strategy: upstream-pr
+  upstream_check: gh api repos/ourongxing/newsnow/commits/main --jq .sha（與 UPSTREAM.md 鎖定值比對）
+  preview_before_promote: true
+backup:
+  targets: [d1]
+  method: D1 內容＝來源快取（可由重抓重建）＋選配的使用者偏好；珍貴度低。需要保險時 npx wrangler d1 export newsnow-db --output backup.sql
+restore:
+  method: 程式碼 git revert 後重新部署即回復；快取自動重建。使用者偏好如有備份 npx wrangler d1 execute newsnow-db --file backup.sql
+  d1_time_travel_note: D1 Time Travel 免費層可回溯 30 天（點還原適用於誤刪使用者偏好）
+uninstall:
+  steps:
+    - npx wrangler pages project delete newsnow（移除 Pages 專案，vars 隨之移除）
+    - npx wrangler d1 delete newsnow-db（移除快取資料庫）
+    - 刪除自己帳號下的 repo 副本
+  data_export_first: false
+quota_watchdog:
+  watch:
+    - resource: pages_functions_requests
+      free_limit: 100,000 requests/day（Pages Functions 與 Workers 共用日額度；每次頁面載入＋每個來源輪詢各計一擊）
+      check_method: dashboard → Workers & Pages → newsnow → metrics
+      alert_threshold: "80%"
+    - resource: d1_reads
+      free_limit: 5,000,000 rows read/day（每次來源 API 命中快取讀一次）
+      check_method: dashboard → Storage & Databases → D1 → newsnow-db → metrics
+    - resource: d1_writes
+      free_limit: 100,000 rows written/day（每來源每 TTL 過期重抓寫一次；40+ 來源日寫入遠低於限額）
+      check_method: 同上

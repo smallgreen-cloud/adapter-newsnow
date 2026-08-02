@@ -1,0 +1,62 @@
+# NewsNow 適配契約（Path C）。上游程式碼不在本 repo——組裝流程見 AGENTS.md。
+schema_version: "0.2.0"
+profile: small-app
+summary:
+  purpose: 自架新聞熱榜聚合站（40+ 來源即時聚合），來源快取存自己帳號的 D1
+  audience: 個人與小型團隊的資訊儀表板
+  users_estimate: 1-10
+upstream:
+  repo: ourongxing/newsnow
+  commit: 2173126f804bec0201769f59d933add6c4632d17
+  license: MIT
+login_method: none
+data:
+  types: [news_cache, user_preferences]
+  stored_in: [d1]
+  notes: D1 僅存來源快取（可重建，非珍貴資料）與啟用登入時的使用者偏好同步。預設部署不啟用登入（上游 auth middleware 對缺 OAuth secrets 有防呆——登入功能自動停用，聚合 API 照常服務），啟用時 login_method 轉 github-oauth
+secrets:
+  - name: G_CLIENT_ID
+    purpose: 選配——GitHub OAuth 登入（跨裝置同步偏好用；不設則登入停用、聚合功能不受影響）
+    required: false
+    how_to_obtain: GitHub Settings → Developer settings → New OAuth App（callback 設 https://<你的域名>/api/oauth/github）
+    free_tier: true
+  - name: G_CLIENT_SECRET
+    purpose: 選配——同上，OAuth App Client Secret
+    required: false
+    how_to_obtain: 同上，OAuth App 建立後產生
+    free_tier: true
+  - name: JWT_SECRET
+    purpose: 選配——登入 session 簽章密鑰（啟用登入時必填；上游文件建議可與 Client Secret 相同）
+    required: false
+    how_to_obtain: 自行產生 32+ 字元亂數
+    free_tier: true
+  - name: PRODUCTHUNT_API_TOKEN
+    purpose: 選配——Product Hunt 來源的 API token（不設則該來源無資料，其餘來源不受影響）
+    required: false
+    how_to_obtain: producthunt.com API dashboard
+    free_tier: true
+  - name: VERCEL
+    purpose: 選配——上游 build 期平台開關（Vercel 部署路徑用；本 adapter 走 Cloudflare Pages 不設。列此供 CON-3 靜態掃描對帳）
+    required: false
+    how_to_obtain: 不適用（平台自動注入）
+    free_tier: true
+  - name: BUN
+    purpose: 選配——上游 build 期平台開關（Bun runtime 路徑用；本 adapter 不設。列此供 CON-3 靜態掃描對帳）
+    required: false
+    how_to_obtain: 不適用（自行部署 Bun 時設）
+    free_tier: true
+  - name: SW_DEV
+    purpose: 選配——上游 PWA service worker 開發旗標（僅本機開發用。列此供 CON-3 靜態掃描對帳）
+    required: false
+    how_to_obtain: 不適用（開發環境變數）
+    free_tier: true
+external_services:
+  - domain: 40+ 新聞來源站點（完整清單見上游 server/sources/，如 news.ycombinator.com、github.com、v2ex.com、zhihu.com 等）
+    kind: fixed
+    purpose: server 端定時抓取各來源熱榜（快取進 D1），瀏覽者不直連來源站
+    data_sent: 純 GET 抓取請求；不送出部署者或訪客的任何資料
+  - domain: github.com
+    kind: fixed
+    purpose: 選配——啟用登入時的 GitHub OAuth 流程
+    data_sent: OAuth code 交換（僅啟用登入時）
+alt_deployment: [docker, docker-compose, other]

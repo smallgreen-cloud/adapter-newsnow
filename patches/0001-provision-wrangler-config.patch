@@ -1,0 +1,18 @@
+diff --git a/wrangler.toml b/wrangler.toml
+new file mode 100644
+index 0000000..5b99c49
+--- /dev/null
++++ b/wrangler.toml
+@@ -0,0 +1,12 @@
++name = "newsnow"
++pages_build_output_dir = "dist/output/public"
++compatibility_date = "2024-10-03"
++
++[vars]
++INIT_TABLE = "true"
++ENABLE_CACHE = "true"
++
++[[d1_databases]]
++binding = "NEWSNOW_DB"
++database_name = "newsnow-db"
++database_id = "REPLACE_WITH_D1_DATABASE_ID"
